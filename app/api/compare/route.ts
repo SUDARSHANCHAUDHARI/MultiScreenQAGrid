@@ -47,8 +47,9 @@ export async function POST(request: NextRequest) {
       JSON.stringify(afterScreens, null, 2)
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : "AI call failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    // Log provider detail server-side only; clients get a generic error
+    console.error("AI call failed", err);
+    return NextResponse.json({ error: "AI call failed" }, { status: 502 });
   }
 
   let parsed: unknown;

@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { screensMap } from "@/lib/store";
+import {
+  screensMap,
+  MAX_SCREENS,
+  MAX_SCREENSHOT_CHARS,
+  MAX_TEXT_CHARS,
+} from "@/lib/store";
 import type { Screen, Platform, ScreenStatus, ScreenMetadata } from "@/lib/types";
 
 const VALID_PLATFORMS: Platform[] = [
@@ -34,7 +39,21 @@ export async function POST(request: NextRequest) {
 
   const raw = body as Record<string, unknown>;
 
+  const tooLong = [raw.id, raw.name, ...Object.values(
+    typeof raw.metadata === "object" && raw.metadata !== null ? raw.metadata : {}
+  )].some((v) => typeof v === "string" && v.length > MAX_TEXT_CHARS);
+  if (
+    tooLong ||
+    (typeof raw.screenshotBase64 === "string" &&
+      raw.screenshotBase64.length > MAX_SCREENSHOT_CHARS)
+  ) {
+    return NextResponse.json({ error: "Field too long" }, { status: 413 });
+  }
+
   const id = typeof raw.id === "string" ? raw.id : crypto.randomUUID();
+  if (!screensMap.has(id) && screensMap.size >= MAX_SCREENS) {
+    return NextResponse.json({ error: "Screen limit reached" }, { status: 409 });
+  }
   const name = typeof raw.name === "string" ? raw.name : `Screen-${id.slice(0, 8)}`;
   const platform: Platform = VALID_PLATFORMS.includes(raw.platform as Platform)
     ? (raw.platform as Platform)
