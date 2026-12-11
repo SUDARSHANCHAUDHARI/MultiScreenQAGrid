@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { screensMap } from "@/lib/store";
+import { screensMap, MAX_SCREENSHOT_CHARS } from "@/lib/store";
 import type { ScreenStatus } from "@/lib/types";
 
 const VALID_STATUSES: ScreenStatus[] = ["OK", "WARNING", "CRITICAL", "OFFLINE"];
@@ -36,6 +36,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   }
 
   const raw = body as Record<string, unknown>;
+
+  if (
+    typeof raw.screenshotBase64 === "string" &&
+    raw.screenshotBase64.length > MAX_SCREENSHOT_CHARS
+  ) {
+    return NextResponse.json({ error: "Screenshot too large" }, { status: 413 });
+  }
 
   if (
     typeof raw.status === "string" &&

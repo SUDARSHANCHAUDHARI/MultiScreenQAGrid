@@ -6,6 +6,11 @@ export const groupsMap = new Map<string, ScreenGroup>();
 export const anomaliesMap = new Map<string, Anomaly>();
 export const comparisonsMap = new Map<string, ReleaseComparison>();
 
+// Unauthenticated write routes: bound what one caller can add to process memory
+export const MAX_SCREENS = 500;
+export const MAX_SCREENSHOT_CHARS = 2_000_000;
+export const MAX_TEXT_CHARS = 200;
+
 // Seed with demo data so the UI has something to show on first load
 function seed() {
   if (screensMap.size > 0) return;
