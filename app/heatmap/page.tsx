@@ -1,3 +1,4 @@
+import { buildHeatmap } from "@/lib/heatmap";
 import type { HeatmapCell, AnomalySeverity } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -16,16 +17,8 @@ const SEVERITY_TEXT: Record<AnomalySeverity, string> = {
   CRITICAL: "text-red-300 font-bold",
 };
 
-async function getHeatmap(): Promise<HeatmapCell[]> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-  const res = await fetch(`${baseUrl}/api/heatmap`, { cache: "no-store" });
-  if (!res.ok) return [];
-  return res.json() as Promise<HeatmapCell[]>;
-}
-
-export default async function HeatmapPage() {
-  const cells = await getHeatmap();
+export default function HeatmapPage() {
+  const cells = buildHeatmap();
 
   const withIssues = cells.filter((c) => c.issueCount > 0);
   const clean = cells.filter((c) => c.issueCount === 0);
