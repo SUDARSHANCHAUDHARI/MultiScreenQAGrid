@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { screensMap, anomaliesMap } from "@/lib/store";
-import { analyzeScreensWithAI } from "@/lib/ai";
+import {
+  analyzeScreensWithAI,
+  describeAIError,
+  MISSING_KEY_ERROR,
+  readCredentials,
+} from "@/lib/ai";
 import type { Anomaly, AnomalyType, AnomalySeverity } from "@/lib/types";
 
 const VALID_TYPES: AnomalyType[] = ["OFFLINE", "PERFORMANCE", "VISUAL", "SYNC"];
@@ -11,10 +16,15 @@ export async function GET() {
   return NextResponse.json(anomalies);
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const screens = Array.from(screensMap.values());
   if (screens.length === 0) {
     return NextResponse.json([]);
+  }
+
+  const credentials = readCredentials(request);
+  if (!credentials) {
+    return NextResponse.json({ error: MISSING_KEY_ERROR }, { status: 400 });
   }
 
   // Strip screenshotBase64 to keep prompt small — AI only needs metadata + status
@@ -29,11 +39,10 @@ export async function POST() {
 
   let aiResponse: string;
   try {
-    aiResponse = await analyzeScreensWithAI(JSON.stringify(screensForAI, null, 2));
+    aiResponse = await analyzeScreensWithAI(credentials, JSON.stringify(screensForAI, null, 2));
   } catch (err) {
-    // Log provider detail server-side only; clients get a generic error
-    console.error("AI call failed", err);
-    return NextResponse.json({ error: "AI call failed" }, { status: 502 });
+    const { error, status } = describeAIError(err, { error: "AI call failed", status: 502 });
+    return NextResponse.json({ error }, { status });
   }
 
   // Parse AI response — it may wrap in {"anomalies": [...]} or be a raw array

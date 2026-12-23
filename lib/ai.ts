@@ -1,19 +1,53 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 
-type AIProvider = "claude" | "openai";
+export type AIProvider = "claude" | "openai";
 
-function getProvider(): AIProvider {
-  const val = process.env.AI_PROVIDER;
-  if (val === "openai") return "openai";
-  return "claude"; // default
+export interface AICredentials {
+  provider: AIProvider;
+  apiKey: string;
+}
+
+export const MISSING_KEY_ERROR = "Add your own Anthropic or OpenAI API key first";
+
+// Each caller supplies their own key. There is no server-side fallback key.
+export function readCredentials(request: Request): AICredentials | null {
+  const apiKey = request.headers.get("x-ai-key")?.trim();
+  const provider = request.headers.get("x-ai-provider");
+  if (!apiKey || (provider !== "claude" && provider !== "openai")) return null;
+  return { provider, apiKey };
+}
+
+// Logs only the error name and status, because provider messages can echo part of the key.
+export function describeAIError(
+  err: unknown,
+  fallback: { error: string; status: number }
+): { error: string; status: number } {
+  const status =
+    err instanceof Anthropic.APIError || err instanceof OpenAI.APIError ? err.status : undefined;
+  console.error("AI call failed", err instanceof Error ? err.name : "unknown", status ?? "");
+  if (status === 401 || status === 403) {
+    return { error: "The AI provider rejected your API key", status: 400 };
+  }
+  if (status === 429) {
+    return { error: "Your AI provider rate limit or quota was reached", status: 429 };
+  }
+  return fallback;
+}
+
+// Explicit nulls stop the SDKs from adding credentials from the server's environment.
+function openAIClient(apiKey: string): OpenAI {
+  return new OpenAI({ apiKey, organization: null, project: null });
+}
+
+function anthropicClient(apiKey: string): Anthropic {
+  return new Anthropic({ apiKey, authToken: null });
 }
 
 export async function analyzeScreensWithAI(
+  { provider, apiKey }: AICredentials,
   screensJson: string
 ): Promise<string> {
-  const provider = getProvider();
-
   const systemPrompt = `You are an expert QA analyst for a digital signage monitoring platform.
 Analyze the provided screen data and detect anomalies.
 For each screen, identify issues based on: status (OK/WARNING/CRITICAL/OFFLINE), last seen timestamp (stale > 5 minutes), and metadata.
@@ -32,7 +66,7 @@ Only include screens that have genuine issues. Return an empty array [] if every
   const userPrompt = `Analyze these screens and detect anomalies:\n\n${screensJson}`;
 
   if (provider === "openai") {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const client = openAIClient(apiKey);
     const response = await client.chat.completions.create({
       model: "gpt-4o",
       messages: [
@@ -44,8 +78,7 @@ Only include screens that have genuine issues. Return an empty array [] if every
     return response.choices[0]?.message?.content ?? "[]";
   }
 
-  // Default: Claude
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const client = anthropicClient(apiKey);
   const response = await client.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 2048,
@@ -59,11 +92,10 @@ Only include screens that have genuine issues. Return an empty array [] if every
 }
 
 export async function compareReleasesWithAI(
+  { provider, apiKey }: AICredentials,
   beforeJson: string,
   afterJson: string
 ): Promise<string> {
-  const provider = getProvider();
-
   const systemPrompt = `You are an expert QA analyst for digital signage screens.
 Compare two sets of screen data (before and after a release).
 Identify which screens changed status, which degraded, and which improved.
@@ -82,7 +114,7 @@ Only include screens where statusBefore !== statusAfter (changed: true). Return 
   const userPrompt = `BEFORE screens:\n${beforeJson}\n\nAFTER screens:\n${afterJson}`;
 
   if (provider === "openai") {
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const client = openAIClient(apiKey);
     const response = await client.chat.completions.create({
       model: "gpt-4o",
       messages: [
@@ -94,7 +126,7 @@ Only include screens where statusBefore !== statusAfter (changed: true). Return 
     return response.choices[0]?.message?.content ?? "[]";
   }
 
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const client = anthropicClient(apiKey);
   const response = await client.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 2048,

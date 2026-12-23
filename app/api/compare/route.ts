@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { screensMap, comparisonsMap } from "@/lib/store";
-import { compareReleasesWithAI } from "@/lib/ai";
+import {
+  compareReleasesWithAI,
+  describeAIError,
+  MISSING_KEY_ERROR,
+  readCredentials,
+} from "@/lib/ai";
 import type { ReleaseComparison, ScreenDiff, ScreenStatus } from "@/lib/types";
 
 const VALID_STATUSES: ScreenStatus[] = ["OK", "WARNING", "CRITICAL", "OFFLINE"];
@@ -33,6 +38,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const credentials = readCredentials(request);
+  if (!credentials) {
+    return NextResponse.json({ error: MISSING_KEY_ERROR }, { status: 400 });
+  }
+
   const beforeScreens = beforeIds
     .map((id) => screensMap.get(id))
     .filter((s) => s !== undefined);
@@ -43,13 +53,13 @@ export async function POST(request: NextRequest) {
   let aiResponse: string;
   try {
     aiResponse = await compareReleasesWithAI(
+      credentials,
       JSON.stringify(beforeScreens, null, 2),
       JSON.stringify(afterScreens, null, 2)
     );
   } catch (err) {
-    // Log provider detail server-side only; clients get a generic error
-    console.error("AI call failed", err);
-    return NextResponse.json({ error: "AI call failed" }, { status: 502 });
+    const { error, status } = describeAIError(err, { error: "AI call failed", status: 502 });
+    return NextResponse.json({ error }, { status });
   }
 
   let parsed: unknown;

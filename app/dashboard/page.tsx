@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import AiKeyInput, { useAiKey } from "@/app/AiKeyInput";
 import type { Screen, Platform, ScreenStatus, Anomaly } from "@/lib/types";
 
 type Density = 50 | 100 | 500;
@@ -52,6 +53,7 @@ function timeAgo(isoString: string): string {
 }
 
 export default function DashboardPage() {
+  const { hasKey, aiHeaders } = useAiKey();
   const [screens, setScreens] = useState<Screen[]>([]);
   const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
   const [density, setDensity] = useState<Density>(50);
@@ -92,11 +94,14 @@ export default function DashboardPage() {
   const triggerAnomalyDetection = async () => {
     setDetecting(true);
     try {
-      const res = await fetch("/api/anomalies", { method: "POST" });
-      if (!res.ok) throw new Error("Detection failed");
+      const res = await fetch("/api/anomalies", { method: "POST", headers: aiHeaders });
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        throw new Error(data.error ?? "AI anomaly detection failed");
+      }
       await fetchData();
-    } catch {
-      setError("AI anomaly detection failed");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AI anomaly detection failed");
     } finally {
       setDetecting(false);
     }
@@ -159,7 +164,7 @@ export default function DashboardPage() {
           {/* AI detect button */}
           <button
             onClick={() => void triggerAnomalyDetection()}
-            disabled={detecting}
+            disabled={detecting || !hasKey}
             className="rounded bg-purple-700 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-purple-600 disabled:opacity-50"
           >
             {detecting ? "Detecting…" : "AI Detect"}
@@ -174,6 +179,8 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+      <AiKeyInput />
 
       {/* Platform filter chips */}
       <div className="flex flex-wrap gap-2">
