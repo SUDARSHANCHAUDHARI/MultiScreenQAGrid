@@ -7,7 +7,7 @@
     "build": "next build",
     "build:cloudflare": "npx @cloudflare/next-on-pages@1",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint app lib",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

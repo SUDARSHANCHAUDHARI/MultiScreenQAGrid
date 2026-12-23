@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import AiKeyInput, { useAiKey } from "@/app/AiKeyInput";
 import type { Screen, ReleaseComparison, ScreenDiff } from "@/lib/types";
 
@@ -21,6 +21,12 @@ const STATUS_ARROW: Record<string, string> = {
   "OFFLINE→OK": "→ ✓",
 };
 
+async function loadScreens(): Promise<Screen[]> {
+  const res = await fetch("/api/screens");
+  if (!res.ok) throw new Error("Failed to fetch screens");
+  return (await res.json()) as Screen[];
+}
+
 export default function ComparePage() {
   const { hasKey, aiHeaders } = useAiKey();
   const [screens, setScreens] = useState<Screen[]>([]);
@@ -32,22 +38,12 @@ export default function ComparePage() {
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchScreens = useCallback(async () => {
-    try {
-      const res = await fetch("/api/screens");
-      if (!res.ok) throw new Error("Failed to fetch screens");
-      const data = (await res.json()) as Screen[];
-      setScreens(data);
-    } catch {
-      setError("Failed to load screens");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void fetchScreens();
-  }, [fetchScreens]);
+    loadScreens()
+      .then(setScreens)
+      .catch(() => setError("Failed to load screens"))
+      .finally(() => setLoading(false));
+  }, []);
 
   const toggleId = (
     id: string,
