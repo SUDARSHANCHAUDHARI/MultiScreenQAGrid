@@ -52,6 +52,18 @@ function timeAgo(isoString: string): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
+async function loadDashboard(): Promise<[Screen[], Anomaly[]]> {
+  const [screensRes, anomaliesRes] = await Promise.all([
+    fetch("/api/screens"),
+    fetch("/api/anomalies"),
+  ]);
+  if (!screensRes.ok || !anomaliesRes.ok) throw new Error("Fetch failed");
+  return Promise.all([
+    screensRes.json() as Promise<Screen[]>,
+    anomaliesRes.json() as Promise<Anomaly[]>,
+  ]);
+}
+
 export default function DashboardPage() {
   const { hasKey, aiHeaders } = useAiKey();
   const [screens, setScreens] = useState<Screen[]>([]);
@@ -64,26 +76,18 @@ export default function DashboardPage() {
   const [detecting, setDetecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchData = useCallback(async () => {
-    try {
-      const [screensRes, anomaliesRes] = await Promise.all([
-        fetch("/api/screens"),
-        fetch("/api/anomalies"),
-      ]);
-      if (!screensRes.ok || !anomaliesRes.ok) throw new Error("Fetch failed");
-      const [screensData, anomaliesData] = await Promise.all([
-        screensRes.json() as Promise<Screen[]>,
-        anomaliesRes.json() as Promise<Anomaly[]>,
-      ]);
-      setScreens(screensData);
-      setAnomalies(anomaliesData);
-      setError(null);
-    } catch {
-      setError("Failed to load screens");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchData = useCallback(
+    () =>
+      loadDashboard()
+        .then(([screensData, anomaliesData]) => {
+          setScreens(screensData);
+          setAnomalies(anomaliesData);
+          setError(null);
+        })
+        .catch(() => setError("Failed to load screens"))
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
     void fetchData();
