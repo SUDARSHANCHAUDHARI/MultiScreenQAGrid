@@ -18,7 +18,7 @@ Visual QA monitoring wall for inspecting many screens at once, with demo concept
 3. [Key Technical Decisions](#key-technical-decisions)
 4. [Features](#features)
 5. [Getting Started](#getting-started)
-6. [Environment Variables](#environment-variables)
+6. [AI Keys (BYOK)](#ai-keys-byok)
 7. [Deployment](#deployment)
 8. [Verification](#verification)
 9. [Known Limits](#known-limits)
@@ -51,7 +51,7 @@ pnpm typecheck
 
 **Demo data is in-memory by design.** It keeps the public prototype simple and makes the real production gaps clear instead of hiding missing ingestion/persistence work.
 
-**AI provider keys are optional demo configuration.** The app documents Anthropic/OpenAI values, but real visual analysis behavior needs production smoke testing.
+**AI features are optional and bring-your-own-key.** Each user enters their own Anthropic or OpenAI key, but real visual analysis behavior needs production smoke testing.
 
 **Cloudflare Pages is the first deployment target.** The repo includes `build:cloudflare`, `.nvmrc`, static headers, and accepted Next 16 TypeScript normalization.
 
@@ -63,7 +63,7 @@ pnpm typecheck
 - heatmap view
 - anomaly API route concept
 - health/status badges
-- optional AI provider configuration
+- optional AI features with your own Anthropic or OpenAI key
 - Cloudflare Pages demo deployment setup
 
 ## Getting Started
@@ -79,13 +79,15 @@ Open:
 http://localhost:3000
 ```
 
-## Environment Variables
+## AI Keys (BYOK)
 
-```env
-AI_PROVIDER=claude
-ANTHROPIC_API_KEY=YOUR_ANTHROPIC_API_KEY
-OPENAI_API_KEY=YOUR_OPENAI_API_KEY
-```
+AI features use your own Anthropic or OpenAI API key. Enter it on the Dashboard or Compare page.
+
+- The key stays in the tab's memory and is cleared on reload.
+- It passes through the app's server to your provider with each AI request, and is not stored or logged.
+- The server has no key of its own. An AI request without a key gets a `400` response.
+- API clients send the `X-AI-Provider` (`claude` or `openai`) and `X-AI-Key` headers.
+- If you host the app, serve it over HTTPS.
 
 ## Deployment
 

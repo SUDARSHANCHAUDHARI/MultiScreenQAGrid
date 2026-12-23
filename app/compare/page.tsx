@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import AiKeyInput, { useAiKey } from "@/app/AiKeyInput";
 import type { Screen, ReleaseComparison, ScreenDiff } from "@/lib/types";
 
 const STATUS_COLORS = {
@@ -21,6 +22,7 @@ const STATUS_ARROW: Record<string, string> = {
 };
 
 export default function ComparePage() {
+  const { hasKey, aiHeaders } = useAiKey();
   const [screens, setScreens] = useState<Screen[]>([]);
   const [beforeIds, setBeforeIds] = useState<Set<string>>(new Set());
   const [afterIds, setAfterIds] = useState<Set<string>>(new Set());
@@ -70,7 +72,7 @@ export default function ComparePage() {
     try {
       const res = await fetch("/api/compare", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...aiHeaders },
         body: JSON.stringify({
           name,
           beforeIds: Array.from(beforeIds),
@@ -132,6 +134,8 @@ export default function ComparePage() {
         />
       </div>
 
+      <AiKeyInput />
+
       <div className="flex items-center gap-4">
         <input
           type="text"
@@ -142,7 +146,7 @@ export default function ComparePage() {
         />
         <button
           onClick={() => void runComparison()}
-          disabled={comparing || beforeIds.size === 0 || afterIds.size === 0}
+          disabled={comparing || !hasKey || beforeIds.size === 0 || afterIds.size === 0}
           className="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
         >
           {comparing ? "Running AI comparison…" : "Compare Releases"}
